@@ -95,6 +95,10 @@ When a phone tap gets missed, the day can be backfilled by hand. Hovering (or ta
 
 The `<` `>` buttons in the calendar header move the calendar up to 4 months back or forward (`CALENDAR_NAV_MONTHS`). Only the calendar changes; the rest of the dashboard stays on the current month. A month is fetched with `GetCalendarMonth(year, monthIdx)` the first time it's shown (reading the previous/next year tab only when the grid reaches it) and kept in memory after that. Future days show their planned type (vacation, holiday, on call day off) when the cell already has one.
 
+### Pi Bridge JSON (CYD dashboard)
+
+`/exec?mode=json&token=<TOKEN_PI>` returns the stats as JSON for the bridge on the Pi, which feeds the CYD desktop dashboard. It has its own token (`TOKEN_PI`), never accepted by the HTML path, so it can be rotated without touching the tags. It is read only: it never writes the sheet and never touches the page cache; it always reads the live sheet (the bridge caches). Apps Script can't set HTTP status codes, so the reply is always 200 with `ok: true`, or `ok: false` and an `error` (`unauth` for a wrong token). Fields: today's type, days needed (the two cards), BELT, YTD and raw weekly averages, the last 5 weeks, 26 weeks of BELT with best and worst weekday, 12 months of pace with best and worst month, a 52-week heatmap with the day type split, and the calendars within `CALENDAR_NAV_MONTHS`. Raw values only (ISO dates, 1-based months, type keys); the bridge and the CYD do all labels. Shape version: `CYD_JSON_VERSION`. Code: `PiApi.js` (auth, reads, response) and `CydHelper.js` (assembly).
+
 ### Google Sheet Layout
 <div style="text-align: center;">
 <img src="assets\googleSheet.png" alt="Four themes and dark mode variants" width="800"/>
@@ -110,7 +114,13 @@ The `<` `>` buttons in the calendar header move the calendar up to 4 months back
 | N, rows 13+ | Days still needed this week |
 | E10 | Week goal (currently 3) |
 
-Cell address formula: Row = ISO week number + 12. Columns: Mon=D, Tue=E, Wed=F, Thu=G, Fri=H.
+Cell address formula: Row = week slot + 12, where slot 1 (row 13) is the Monday to Sunday week holding Dec 31 of the prior year, the same rule as the sheet's own calendar and column C labels. Columns: Mon=D, Tue=E, Wed=F, Thu=G, Fri=H.
+
+The New Year week lives in both tabs: the old tab's last row and the new tab's row 13 (and the old tab's row 66 repeats the new year's second week). Reads use the tab of the date's calendar year; writes go to every tab that holds the date, so both copies stay in step. Week labels shown on the page are work weeks: WW1 is the Sunday to Saturday week that contains Jan 1, matching column C.
+
+### New year tab (automatic)
+
+From Dec 18, any page load checks for next year's tab. If it's missing, a one-time background trigger (`RunYearRollover` in `YearRollover.js`) builds it without slowing the page. The trigger duplicates the current tab, sets E9 to the new year, clears D13:H66, carries over the shared New Year rows, and marks public holidays as H. It then points A2:A12 at the old tab's last 11 weeks. Holidays come from [Nager.Date](https://date.nager.at) (nationwide US public holidays, already on the observed weekday) minus the fixed `HOLIDAY_SKIP` list (Juneteenth, Columbus Day). If the holiday API fails, nothing is created and the next page load retries. To build a tab by hand, run `RunYearRollover` from the editor. `TestHolidays` lists next year's holidays without writing anything.
 
 I have included a test data copy under HTML/testData, it needs to be uploaded to google drive. The formulas might show as incorrect when opening it from Excell.
 
@@ -269,6 +279,7 @@ Tokens are never hardcoded in source. After deploying the Apps Script project, s
 |-----|-------|
 | `TOKEN_OFFICE` | your office token (any random string) |
 | `TOKEN_HOME` | your home token (a different random string) |
+| `TOKEN_PI` | the Pi bridge's read key for `mode=json` (a third random string; the same value goes in the bridge `.env`) |
 
 4. Update your NFC tag URLs to use those same token values as query params.
 
@@ -288,13 +299,16 @@ Tokens are never hardcoded in source. After deploying the Apps Script project, s
 
 | File | Responsibility |
 |------|---------------|
-| `NfcRelay.js` | `doGet` entry point, auth, theme selection, template rendering |
+| `NfcRelay.js` | `doGet` entry point, auth, theme selection, template rendering; routes `mode=json` to `PiApi.js` |
+| `PiApi.js` | Pi bridge JSON API: `TOKEN_PI` check, live sheet reads, JSON response |
+| `YearRollover.js` | Builds next year's tab in late December (background trigger, Nager.Date holidays) |
+| `CydHelper.js` | Assembles the Pi bridge JSON from a SheetBundle (no sheet calls) |
 | `Main.js` | `BuildPageData`, `GetFreshData`, `SetDayType` (manual day edit), `GetCalendarMonth` (calendar navigation); cache check and page data assembly |
 | `CacheHelper.js` | PropertiesService-backed daily cache (read, write, validate, rebuild) |
 | `DataAssembler.js` | `BuildStatsData` turns a SheetBundle into rings/days/calendar/charts |
 | `SheetHelper.js` | Sheet connection, bulk data load (`LoadSheetBundle`), cheat-sheet parsing |
 | `CellHelper.js` | Cell address calculation, day-cell read/write, status resolution |
-| `DateHelper.js` | ISO week utilities |
+| `DateHelper.js` | Week slot (sheet row) and work week label utilities |
 | `CalendarHelper.js` | Calendar month builder (page-load month and on-demand months) |
 | `WeekHelper.js` | Week tab chart data and days card |
 | `MonthHelper.js` | Month tab chart data |

@@ -59,7 +59,7 @@ function LoadSheetBundle(sheet, ss, year, weekNumber) {
       prior = {
         main:        priorSheet.getRange(DATALOCATION.priorMegaRange).getValues(),
         monthly:     priorSheet.getRange(DATALOCATION.monthlyBreakdownDataRange).getValues(),
-        weeksInYear: GetISOWeeksInYear(year - 1),
+        weeksInYear: GetWeeksInYear(year - 1),
       };
     }
   }

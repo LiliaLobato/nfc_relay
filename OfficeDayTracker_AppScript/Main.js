@@ -33,15 +33,18 @@ function BuildPageData(key) {
   }
 
   // ---- Setup ----
+  // slot = today's row in the year tab; data.weekNumber = the work week label shown on the page.
+  let slot;
   try {
     sheet           = GetCurrentSheet();
-    data.weekNumber = GetCurrentISOWeek();
+    slot            = GetCurrentWeek();
+    data.weekNumber = WorkWeekForDate(rawDate).week;
   } catch(e) {
     console.log('Setup error:', e.message);
     return { status: 'fatal', errorMessage: e.message };
   }
 
-  const bundle   = LoadSheetBundle(sheet, ss, rawDate.getFullYear(), data.weekNumber);
+  const bundle   = LoadSheetBundle(sheet, ss, rawDate.getFullYear(), slot);
   cheatSheet     = ParseCheatSheet(bundle);
 
   const year     = rawDate.getFullYear();
@@ -60,21 +63,21 @@ function BuildPageData(key) {
     data.statusLabel          = 'Weekend';
     data.alreadyLogged        = false;
     data.alreadyLoggedMessage = '';
-    Object.assign(data, BuildStatsData(bundle, data.weekNumber, WEEK.Fri, year, monthIdx));
+    Object.assign(data, BuildStatsData(bundle, slot, WEEK.Fri, year, monthIdx));
     writeCache(buildCacheEntry(data));
     return data;
   }
 
   // ---- Status resolution ----
   if (key === 'Office') {
-    const cellAddress    = CalculateCurrentDayCell(dayOfWeek, data.weekNumber);
-    const existingValue  = GetDayCellValue(bundle, dayOfWeek, data.weekNumber);
+    const cellAddress    = CalculateCurrentDayCell(dayOfWeek, slot);
+    const existingValue  = GetDayCellValue(bundle, dayOfWeek, slot);
     const wasAlreadyLogged = !!existingValue;
     if (!wasAlreadyLogged) {
       const officeCode = Object.keys(cheatSheet).find(k => cheatSheet[k] === 'Office');
-      SetCurrentDayCellValue(cellAddress, officeCode);
+      WriteDayCell(rawDate, officeCode);
       // Patch bundle in memory so calendar/stats see the write without a second sheet read
-      bundle.main[weekRowIndex(data.weekNumber)][dayOfWeek] = officeCode;
+      bundle.main[weekRowIndex(slot)][dayOfWeek] = officeCode;
       console.log('Marked as Office:', cellAddress);
     } else {
       console.log('Already logged:', cellAddress);
@@ -84,7 +87,7 @@ function BuildPageData(key) {
     data.status               = 'office';
     data.statusLabel          = 'Office Day';
   } else {
-    const cellValue = GetDayCellValue(bundle, dayOfWeek, data.weekNumber);
+    const cellValue = GetDayCellValue(bundle, dayOfWeek, slot);
     Object.assign(data, _resolveStatusFromCell(cellValue));
     // Home is read-only — alreadyLogged only applies when a write is attempted
     data.alreadyLogged        = false;
@@ -92,7 +95,7 @@ function BuildPageData(key) {
     console.log('Home day, no write. Cell:', cellValue || 'empty');
   }
 
-  Object.assign(data, BuildStatsData(bundle, data.weekNumber, dayOfWeek, year, monthIdx));
+  Object.assign(data, BuildStatsData(bundle, slot, dayOfWeek, year, monthIdx));
   writeCache(buildCacheEntry(data));
   return data;
 }
@@ -106,7 +109,7 @@ function BuildPageData(key) {
  */
 function GetFreshData() {
   sheet = GetCurrentSheet();
-  const weekNumber = GetCurrentISOWeek();
+  const weekNumber = GetCurrentWeek();
   const bundle     = LoadSheetBundle(sheet, ss, rawDate.getFullYear(), weekNumber);
   cheatSheet       = ParseCheatSheet(bundle);
   const year       = rawDate.getFullYear();
@@ -180,9 +183,10 @@ function _buildNavCalendar(year, monthIdx) {
  * or plan an absence on a future day (future days can't be set to Office).
  * 'home' clears the cell; every other type writes its cheatSheet code. GetFreshData()
  * re-reads the sheet afterwards, so the returned stats already reflect the write.
- * The cell lives in the tab of the date's ISO year (Dec 29–31 can belong to next year's WW1).
+ * The cell is written in every year tab that holds the date (see WriteDayCell), so the
+ * New Year week rows of both tabs stay in step.
  *
- * @param {string} dateISO 'YYYY-MM-DD' — a weekday in the current or an adjacent ISO year
+ * @param {string} dateISO 'YYYY-MM-DD' — a weekday in the current or an adjacent year
  * @param {string} typeKey CSS type string ('office'|'home'|'vacation'|'holiday'|'oncalloff')
  * @param {number=} viewYear optional month the calendar is showing; when given, the
  * @param {number=} viewMonthIdx  response also carries its rebuilt data as viewCalendar
@@ -194,20 +198,15 @@ function SetDayType(dateISO, typeKey, viewYear, viewMonthIdx) {
     if (!m) throw new Error('Bad date: ' + dateISO);
     const date   = new Date(+m[1], +m[2] - 1, +m[3]);
     const isoDay = (date.getDay() + 6) % 7;
-    const isoYr  = GetISOYearForDate(date);
     const curYr  = rawDate.getFullYear();
 
     if (isoDay > WEEK.Fri) throw new Error('Weekends are not tracked');
-    if (Math.abs(isoYr - curYr) > 1) throw new Error('Only the current and adjacent years can be edited');
+    if (Math.abs(date.getFullYear() - curYr) > 1) throw new Error('Only the current and adjacent years can be edited');
     const todayDate = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate());
     if (typeKey === 'office' && date > todayDate) throw new Error('Future days cannot be marked as Office');
 
-    sheet            = GetCurrentSheet();
-    const weekNumber = GetISOWeekForDate(date);
-    cheatSheet       = ParseCheatSheet({ main: sheet.getRange(DATALOCATION.megaRange).getValues() });
-
-    const targetSheet = isoYr === curYr ? sheet : ss.getSheetByName(String(isoYr));
-    if (!targetSheet) throw new Error(`Sheet ${isoYr} not found`);
+    sheet      = GetCurrentSheet();
+    cheatSheet = ParseCheatSheet({ main: sheet.getRange(DATALOCATION.megaRange).getValues() });
 
     // 'home' is the empty cell; any other type resolves its code via the cheatSheet.
     let value = '';
@@ -216,7 +215,7 @@ function SetDayType(dateISO, typeKey, viewYear, viewMonthIdx) {
       if (!value) throw new Error('Unknown day type: ' + typeKey);
     }
 
-    targetSheet.getRange(CalculateCurrentDayCell(isoDay, weekNumber)).setValue(value);
+    WriteDayCell(date, value);
     console.log('SetDayType', dateISO, '→', typeKey, '(', value || 'cleared', ')');
 
     const result = { ok: true, ...GetFreshData() };

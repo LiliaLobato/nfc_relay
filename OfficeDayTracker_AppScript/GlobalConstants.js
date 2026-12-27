@@ -10,17 +10,27 @@ const MONTH_SHORT  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct
 // Sheet range addresses. Update here if the sheet layout changes.
 const DATALOCATION = {
   monthlyBreakdownDataRange: "R6:AV20",
-  megaRange:                 "D7:N64",   // covers cheatSheet, weekGoal, daily, belt, daysNeeded
-  priorMegaRange:            "D13:M64",  // covers prior year daily + belt
+  // Rows 13..66 are week slots 1..54: up to 53 own weeks (the last one shared with next year's
+  // row 13) plus the sheet's row 66 (next year's second week). See DateHelper.js.
+  megaRange:                 "D7:N66",   // covers cheatSheet, weekGoal, daily, belt, daysNeeded
+  priorMegaRange:            "D13:M66",  // covers prior year daily + belt
 };
 
-// Column and row offsets within the D7:N64 mega range.
+// Cells the yearly rollover (YearRollover.js) edits on a new year tab.
+const ROLLOVER_CELLS = {
+  yearPicker: 'E9',       // year the tab's calendar and monthly formulas use
+  dayCells:   'D13:H66',  // Mon..Fri day codes, cleared on a new tab
+  priorTrail: 'A2:A12',   // office counts of the previous tab's last 11 weeks
+};
+
+// Column and row offsets within the D7:N66 mega range.
 // Update here if sheet columns are inserted or rows shift.
 // All indices are 0-based (array positions after getValues()).
 const MEGARANGE = {
   firstSheetRow:  7,    // mega range starts at sheet row 7
-  ww1SheetRow:   13,    // WW1 data is at sheet row 13 → array index 6
-  rowOffset:     12,    // weekNumber + rowOffset = sheet row for that week
+  ww1SheetRow:   13,    // week slot 1 is at sheet row 13 → array index 6
+  rowOffset:     12,    // week slot + rowOffset = sheet row for that week
+  lastWeekSlot:  54,    // sheet row 66, the last week row
 
   colDailyStart:  0,    // D (inclusive)
   colDailyEnd:    5,    // H (exclusive slice end)
@@ -47,7 +57,7 @@ const MONTHLY = {
   avg:        17,
 };
 
-// Milliseconds per day — used for ISO week arithmetic.
+// Milliseconds per day, used for week arithmetic.
 const MS_PER_DAY = 86400000;
 
 // Chart lookback windows.
@@ -64,6 +74,9 @@ const CHART_LOOKBACK = {
 // How many months back/forward the calendar < > navigation can go from the current month.
 // Mirrored by CAL_NAV_MONTHS in JavaScript.html.
 const CALENDAR_NAV_MONTHS = 4;
+
+// Shape version of the JSON the Pi bridge reads (PiApi.js). Bump on any breaking change.
+const CYD_JSON_VERSION = 1;
 
 // Messages shown in the already-logged banner per day type.
 // 'home' and 'office' fall through to the default 'Already logged'.

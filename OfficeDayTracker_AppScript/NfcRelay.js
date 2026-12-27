@@ -69,9 +69,13 @@ function _renderPage(template) {
  * @param {string} e.parameter.token auth token
  * @param {string} [e.parameter.theme] overrides random theme selection
  * @param {string} [e.parameter.dark] '1' for dark; omit (or any other value) for light (the default)
- * @returns {GoogleAppsScript.HTML.HtmlOutput}
+ * @param {string} [e.parameter.mode] 'json' routes to the Pi bridge API (HandleJsonRequest)
+ * @returns {GoogleAppsScript.HTML.HtmlOutput|GoogleAppsScript.Content.TextOutput}
  */
 function doGet(e) {
+  // Pi bridge JSON API (own token, read only); see PiApi.js.
+  if (e.parameter.mode === 'json') return HandleJsonRequest(e);
+
   const key    = e.parameter.key;
   const token  = e.parameter.token;
   const tokens = GetTokens();
@@ -102,6 +106,9 @@ function doGet(e) {
   }
   _tplData = template.data;
   console.log('doGet: status =', _tplData.status, JSON.stringify(_tplData));
+
+  // Late December: schedule next year's tab in the background (never blocks or fails the page).
+  MaybeStartYearRollover();
 
   return _renderPage(template);
 }

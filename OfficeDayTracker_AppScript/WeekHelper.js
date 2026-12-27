@@ -49,13 +49,12 @@ function GetDailyDataRange(bundle, startWeek, endWeek) {
  */
 function BuildDaysData(needed, weekNumber, ytd, annualTarget, weeksRemaining, monthIdx, year, shiftPillsForward, pillAbsence) {
   const baseWW       = shiftPillsForward ? weekNumber + 1 : weekNumber;
-  const weeksInYear  = GetISOWeeksInYear(year);
   return {
     thisWeek:          needed.thisWeek,
     nextWeek:          needed.nextWeek,
-    thisWeekNumber:    baseWW,
+    thisWeekNumber:    WorkWeekOfSlot(baseWW, year).week,
     thisWeekLabel:     shiftPillsForward ? 'Next week'  : 'This week',
-    nextWeekNumber:    baseWW < weeksInYear ? baseWW + 1 : 1,
+    nextWeekNumber:    WorkWeekOfSlot(baseWW + 1, year).week,
     nextWeekLabel:     shiftPillsForward ? 'Week after' : 'Next week',
     daysPerWeekNeeded: round1dp((annualTarget - (ytd.office || 0)) / weeksRemaining),
     monthsRemaining:   12 - (monthIdx + 1),
@@ -101,10 +100,7 @@ function _buildChartWeekTab(context) {
   for (let ww = 1; ww <= weekNumber; ww++) {
     const endCol = (ww === weekNumber) ? dayOfWeek : WEEK.Fri;
     for (let col = 0; col <= endCol; col++) {
-      const mon = GetMondayOfISOWeek(ww, year);
-      const d   = new Date(mon);
-      d.setDate(mon.getDate() + col);
-      allCells.push({ ww, col, date: d });
+      allCells.push({ ww, col, date: _addDays(WeekSlotMonday(ww, year), col) });
     }
   }
   const cells20 = allCells.slice(-CHART_LOOKBACK.dayCount);

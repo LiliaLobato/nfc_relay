@@ -86,6 +86,17 @@ function TestWeekend() {
 
 
 /**
+ * Test 7 — Pi bridge JSON (read only, no sheet write, no cache write).
+ * Logs the size and the top-level fields; the full body follows.
+ */
+function TestOfficeJson() {
+  const body = BuildOfficeJson();
+  const text = JSON.stringify(body);
+  console.log('Bytes:', text.length, '| fields:', Object.keys(body).join(', '));
+  console.log(text);
+}
+
+/**
  * Test 6 — Full cache lifecycle.
  * Full cache lifecycle: empty → write → validate → read → refresh → validate.
  */
@@ -118,4 +129,14 @@ function TestCache() {
   console.log('After refresh — message updated:', after.alreadyLoggedMessage === 'Refreshed' ? '✅' : '❌');
 
   PropertiesService.getScriptProperties().deleteProperty(CACHE_PROPERTY_KEY);
+}
+
+/**
+ * Run once from the editor after pushing YearRollover.js: approves the new permissions
+ * (web fetch, triggers) and logs the holidays next year's tab would get. Writes nothing.
+ */
+function TestHolidays() {
+  const year = new Date().getFullYear() + 1;
+  FetchHolidays(year).forEach(h => console.log(year, h.date.toDateString(), h.name));
+  console.log('Rollover triggers pending:', ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === ROLLOVER_HANDLER).length);
 }

@@ -126,7 +126,7 @@ function buildPageDataFromCache(cached, key) {
   return {
     date:                 Utilities.formatDate(rawDate, Session.getScriptTimeZone(), "EEEE, dd/MMM/yyyy"),
     time:                 Utilities.formatDate(rawDate, Session.getScriptTimeZone(), "h:mm a"),
-    weekNumber:           GetCurrentISOWeek(),
+    weekNumber:           WorkWeekForDate(rawDate).week,
     alreadyLogged:        isOffice ? cached.alreadyLogged : false,
     status:               cached.status,
     statusLabel:          cached.statusLabel,
