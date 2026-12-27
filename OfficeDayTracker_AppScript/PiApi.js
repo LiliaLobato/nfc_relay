@@ -1,12 +1,13 @@
 /**
  * PiApi.js
- * JSON API for the Pi bridge (CYD dashboard). Read only for now.
+ * JSON API for the Pi bridge (CYD dashboard).
  *
- *   GET /exec?mode=json&token=<TOKEN_PI>   ->  Office JSON (see CydHelper.js)
+ *   GET  /exec?mode=json&token=<TOKEN_PI>   ->  Office JSON (see CydHelper.js), read only
+ *   POST /exec  {"mode":"json","token":..,"action":"set_day","date":..,"type":..}  ->  write, then Office JSON
  *
  * The token is the TOKEN_PI script property. It is separate from the NFC tokens and is
  * never accepted by the HTML path (GetTokens does not return it), so it can be rotated alone.
- * This path never writes the sheet and never touches the NFC page cache: the bridge caches.
+ * GET never writes the sheet; neither path touches the NFC page cache (the bridge caches).
  * Apps Script cannot set HTTP status codes, so every reply is 200 with ok: true or false.
  */
 
@@ -28,6 +29,39 @@ function HandleJsonRequest(e) {
     return _jsonOutput(BuildOfficeJson());
   } catch (err) {
     console.log('PiApi error:', err.message);
+    return _jsonOutput({ ok: false, error: err.message });
+  }
+}
+
+/**
+ * Apps Script HTTP POST handler: the Pi bridge's write path (CYD day type dialog).
+ *
+ *   POST /exec  body {"mode":"json","token":<TOKEN_PI>,"action":"set_day","date":"YYYY-MM-DD","type":"vacation"}
+ *     -> the full Office JSON after the write, or { ok: false, error }
+ *
+ * Same rules as the web page's calendar edit (ApplyDayType): weekdays only, the current year
+ * and one either side, no Office on a future day, 'home' clears the day.
+ *
+ * @param {GoogleAppsScript.Events.DoPost} e
+ * @returns {GoogleAppsScript.Content.TextOutput}
+ */
+function doPost(e) {
+  let body;
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (_) {
+    return _jsonOutput({ ok: false, error: 'bad request' });
+  }
+  if (body.mode !== 'json' || !_isPiTokenValid(body.token)) {
+    console.log('PiApi doPost: unauth');
+    return _jsonOutput({ ok: false, error: 'unauth' });
+  }
+  try {
+    if (body.action !== 'set_day') throw new Error('Unknown action');
+    ApplyDayType(String(body.date), String(body.type));
+    return _jsonOutput(BuildOfficeJson());
+  } catch (err) {
+    console.log('PiApi doPost error:', err.message);
     return _jsonOutput({ ok: false, error: err.message });
   }
 }

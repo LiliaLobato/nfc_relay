@@ -99,6 +99,8 @@ The `<` `>` buttons in the calendar header move the calendar up to 4 months back
 
 `/exec?mode=json&token=<TOKEN_PI>` returns the stats as JSON for the bridge on the Pi, which feeds the CYD desktop dashboard. It has its own token (`TOKEN_PI`), never accepted by the HTML path, so it can be rotated without touching the tags. It is read only: it never writes the sheet and never touches the page cache; it always reads the live sheet (the bridge caches). Apps Script can't set HTTP status codes, so the reply is always 200 with `ok: true`, or `ok: false` and an `error` (`unauth` for a wrong token). Fields: today's type, days needed (the two cards), BELT, YTD and raw weekly averages, the last 5 weeks, 26 weeks of BELT with best and worst weekday, 12 months of pace with best and worst month, a 52-week heatmap with the day type split, and the calendars within `CALENDAR_NAV_MONTHS`. Raw values only (ISO dates, 1-based months, type keys); the bridge and the CYD do all labels. Shape version: `CYD_JSON_VERSION`. Code: `PiApi.js` (auth, reads, response) and `CydHelper.js` (assembly).
 
+Writes from the CYD's day type dialog come through the bridge as `POST /exec` with the JSON body `{"mode":"json","token":<TOKEN_PI>,"action":"set_day","date":"YYYY-MM-DD","type":"vacation"}` (`doPost` in `PiApi.js`). The rules match the web calendar's: weekdays only, the current year and one either side, no Office on a future day, and `home` clears the day. The reply is the full Office JSON after the write, or `{ok:false, error}`.
+
 ### Google Sheet Layout
 <div style="text-align: center;">
 <img src="assets\googleSheet.png" alt="Four themes and dark mode variants" width="800"/>

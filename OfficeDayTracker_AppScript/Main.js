@@ -194,30 +194,7 @@ function _buildNavCalendar(year, monthIdx) {
  */
 function SetDayType(dateISO, typeKey, viewYear, viewMonthIdx) {
   try {
-    const m = String(dateISO).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!m) throw new Error('Bad date: ' + dateISO);
-    const date   = new Date(+m[1], +m[2] - 1, +m[3]);
-    const isoDay = (date.getDay() + 6) % 7;
-    const curYr  = rawDate.getFullYear();
-
-    if (isoDay > WEEK.Fri) throw new Error('Weekends are not tracked');
-    if (Math.abs(date.getFullYear() - curYr) > 1) throw new Error('Only the current and adjacent years can be edited');
-    const todayDate = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate());
-    if (typeKey === 'office' && date > todayDate) throw new Error('Future days cannot be marked as Office');
-
-    sheet      = GetCurrentSheet();
-    cheatSheet = ParseCheatSheet({ main: sheet.getRange(DATALOCATION.megaRange).getValues() });
-
-    // 'home' is the empty cell; any other type resolves its code via the cheatSheet.
-    let value = '';
-    if (typeKey !== 'home') {
-      value = Object.keys(cheatSheet).find(k => CellTypeFromValue(k) === typeKey);
-      if (!value) throw new Error('Unknown day type: ' + typeKey);
-    }
-
-    WriteDayCell(date, value);
-    console.log('SetDayType', dateISO, '→', typeKey, '(', value || 'cleared', ')');
-
+    ApplyDayType(dateISO, typeKey);
     const result = { ok: true, ...GetFreshData() };
     if (viewYear != null && viewMonthIdx != null) result.viewCalendar = _buildNavCalendar(viewYear, viewMonthIdx);
     return result;
@@ -225,4 +202,39 @@ function SetDayType(dateISO, typeKey, viewYear, viewMonthIdx) {
     console.log('SetDayType error:', e.message);
     return { ok: false, error: e.message };
   }
+}
+
+/**
+ * Validates and writes one weekday's type (shared by SetDayType and the Pi bridge's doPost).
+ * Sets the globals sheet and cheatSheet as a side effect.
+ *
+ * @param {string} dateISO 'YYYY-MM-DD', a weekday in the current or an adjacent year
+ * @param {string} typeKey 'office'|'home'|'vacation'|'holiday'|'oncalloff'; 'home' clears the day
+ * @throws {Error} on a bad date, a weekend, an out of range year, Office on a future day or an unknown type
+ */
+function ApplyDayType(dateISO, typeKey) {
+  const m = String(dateISO).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) throw new Error('Bad date: ' + dateISO);
+  const date   = new Date(+m[1], +m[2] - 1, +m[3]);
+  if (date.getMonth() !== +m[2] - 1 || date.getDate() !== +m[3]) throw new Error('Bad date: ' + dateISO);
+  const isoDay = (date.getDay() + 6) % 7;
+  const curYr  = rawDate.getFullYear();
+
+  if (isoDay > WEEK.Fri) throw new Error('Weekends are not tracked');
+  if (Math.abs(date.getFullYear() - curYr) > 1) throw new Error('Only the current and adjacent years can be edited');
+  const todayDate = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate());
+  if (typeKey === 'office' && date > todayDate) throw new Error('Future days cannot be marked as Office');
+
+  sheet      = GetCurrentSheet();
+  cheatSheet = ParseCheatSheet({ main: sheet.getRange(DATALOCATION.megaRange).getValues() });
+
+  // 'home' is the empty cell; any other type resolves its code via the cheatSheet.
+  let value = '';
+  if (typeKey !== 'home') {
+    value = Object.keys(cheatSheet).find(k => CellTypeFromValue(k) === typeKey);
+    if (!value) throw new Error('Unknown day type: ' + typeKey);
+  }
+
+  WriteDayCell(date, value);
+  console.log('ApplyDayType', dateISO, '→', typeKey, '(', value || 'cleared', ')');
 }
