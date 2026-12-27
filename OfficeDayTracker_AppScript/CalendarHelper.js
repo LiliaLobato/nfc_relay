@@ -9,11 +9,12 @@
 
 /**
  * Builds a value lookup over current-year week data.
- * Dates belonging to another ISO year resolve to null (no data).
- * allWeekData[0] = WW1, so index = isoWeek - 1.
+ * Dates outside this tab's rows resolve to null (no data); the New Year rows it shares with
+ * a neighbour year still resolve (e.g. Dec 29-31 shown in January's grid).
+ * allWeekData[0] = week slot 1, so index = slot - 1.
  *
- * @param {Array[][]} allWeekData allWeekData[i] is [Mon..Fri] cell values for WW(i+1)
- * @param {number} year ISO year the week data belongs to
+ * @param {Array[][]} allWeekData allWeekData[i] is [Mon..Fri] cell values for week slot i+1
+ * @param {number} year year tab the week data belongs to
  * @returns {function(Date): *} raw cell value, or null for weekends and missing rows
  */
 function CalLookupFromWeekData(allWeekData, year) {
@@ -21,18 +22,22 @@ function CalLookupFromWeekData(allWeekData, year) {
 }
 
 /**
- * Builds a value lookup over week data for several ISO years.
+ * Builds a value lookup over week data for several year tabs.
+ * Prefers the date's own calendar-year tab and falls back to a neighbour tab that holds the
+ * same day in its overlapping New Year row (see WeekSlotsForDate).
  *
- * @param {Object.<number, Array[][]>} weekDataByYear ISO year → [Mon..Fri] rows indexed by WW-1
+ * @param {Object.<number, Array[][]>} weekDataByYear year tab → [Mon..Fri] rows indexed by slot-1
  * @returns {function(Date): *} raw cell value, or null for weekends and missing rows
  */
 function CalLookupFromYears(weekDataByYear) {
   return date => {
     const colIdx = (date.getDay() + 6) % 7;
     if (colIdx > WEEK.Fri) return null;
-    const rows = weekDataByYear[GetISOYearForDate(date)];
-    const row  = rows ? rows[GetISOWeekForDate(date) - 1] : null;
-    return row !== undefined && row !== null ? row[colIdx] : null;
+    for (const { year, slot } of WeekSlotsForDate(date)) {
+      const row = weekDataByYear[year] && weekDataByYear[year][slot - 1];
+      if (row) return row[colIdx];
+    }
+    return null;
   };
 }
 
@@ -117,7 +122,7 @@ function BuildCalendarData(valueAt, year, monthIdx) {
 /**
  * Reads the sheets a calendar month touches and builds its calendar data.
  * Current year comes from the mega range (also provides the cheatSheet);
- * other ISO years (previous / next year tabs) are read only when the grid reaches them.
+ * other year tabs (previous / next) are read only when the grid reaches them.
  * A missing year tab just leaves those days without data.
  *
  * @param {number} year
@@ -140,11 +145,11 @@ function BuildCalendarMonth(year, monthIdx) {
   const last = new Date(year, monthIdx + 1, 0);
   last.setDate(last.getDate() + WEEK.Sun - (last.getDay() + 6) % 7);
 
-  [GetISOYearForDate(first), GetISOYearForDate(last)].forEach(isoYear => {
-    if (weekDataByYear[isoYear]) return;
-    const yearSheet = ss.getSheetByName(String(isoYear));
+  [GetWeekYearForDate(first), GetWeekYearForDate(last)].forEach(tabYear => {
+    if (weekDataByYear[tabYear]) return;
+    const yearSheet = ss.getSheetByName(String(tabYear));
     if (!yearSheet) return;
-    weekDataByYear[isoYear] = yearSheet.getRange(DATALOCATION.priorMegaRange).getValues()
+    weekDataByYear[tabYear] = yearSheet.getRange(DATALOCATION.priorMegaRange).getValues()
       .map(row => row.slice(MEGARANGE.colDailyStart, MEGARANGE.colDailyEnd));
   });
 

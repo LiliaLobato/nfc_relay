@@ -61,9 +61,14 @@ function CountYTDStats(allWeekData, weekNumber, startColWW1, dayOfWeek) {
  *   bestWorst: { best: { label: string, value: number }, worst: { label: string, value: number } }|null
  * }}
  */
-function _buildChartYearTab(context) {
-  const { weekNumber, weekGoal, monthly, year, monthIdx, priorYearData, beltData, dayOfWeek } = context;
-
+/**
+ * Returns the last 12 calendar months ending with the current one, oldest first.
+ *
+ * @param {number} year current year
+ * @param {number} monthIdx zero-based current month index
+ * @returns {{ mIdx: number, yr: number }[]}
+ */
+function _chartYearMonths(year, monthIdx) {
   const yearMonths = [];
   for (let i = MONTH_NAMES.length - 1; i >= 0; i--) {
     const mIdx = monthIdx - i;
@@ -72,6 +77,33 @@ function _buildChartYearTab(context) {
       : { mIdx, yr: year }
     );
   }
+  return yearMonths;
+}
+
+/**
+ * True while the current month is too young (fewer than
+ * CHART_LOOKBACK.monthlyThresholdDays working days so far) to rank as best or worst month.
+ *
+ * @param {number} year current year
+ * @param {number} monthIdx zero-based current month index
+ * @param {number} weekNumber current ISO week
+ * @param {number} dayOfWeek ISO day index of today (WEEK.Mon=0 .. WEEK.Fri=4)
+ * @returns {boolean}
+ */
+function _isCurrentMonthTooShort(year, monthIdx, weekNumber, dayOfWeek) {
+  const todayDate = _addDays(WeekSlotMonday(weekNumber, year), dayOfWeek);
+  let workingDays = 0;
+  for (let d = new Date(year, monthIdx, 1); d <= todayDate; d.setDate(d.getDate() + 1)) {
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) workingDays++;
+  }
+  return workingDays < CHART_LOOKBACK.monthlyThresholdDays;
+}
+
+function _buildChartYearTab(context) {
+  const { weekNumber, weekGoal, monthly, year, monthIdx, priorYearData, beltData, dayOfWeek } = context;
+
+  const yearMonths = _chartYearMonths(year, monthIdx);
 
   const monthlyRows = yearMonths.map(m => _getChartMonthlyRow(m, monthly, year, priorYearData));
 
@@ -79,9 +111,9 @@ function _buildChartYearTab(context) {
   const barLabels = yearMonths.slice(-CHART_LOOKBACK.barCount).map(m => _chartMonthLabel(m.mIdx, m.yr, year));
   const barData   = monthlyRows.slice(-CHART_LOOKBACK.barCount).map(row => row ? (row[MONTHLY.officeDays] || 0) : null);
 
-  // BELT averages per month: snapshot at the last ISO week of each month.
+  // BELT averages per month: snapshot at the week holding the month's last day.
   // Current (incomplete) month uses today's week. Dec uses the 28th as anchor to
-  // avoid Dec 29-31 falling into WW1 of the next year.
+  // stay out of the shared New Year week.
   // Prior-year weeks are offset by weeksInYear so _getChartBeltRow routes them correctly.
   const beltRows = yearMonths.map(m => {
     let ww;
@@ -89,8 +121,8 @@ function _buildChartYearTab(context) {
       ww = weekNumber;
     } else {
       const anchor = m.mIdx === 11 ? new Date(m.yr, 11, 28) : new Date(m.yr, m.mIdx + 1, 0);
-      ww = GetISOWeekForDate(anchor);
-      if (m.yr < year) ww -= GetISOWeeksInYear(m.yr);
+      ww = GetWeekForDate(anchor);
+      if (m.yr < year) ww -= GetWeeksInYear(m.yr);
     }
     return _getChartBeltRow(ww, beltData, priorYearData);
   });
@@ -113,18 +145,10 @@ function _buildChartYearTab(context) {
 
   const ytd = _countChartTypesInRange(weekNumber - (CHART_LOOKBACK.yearWeeks - 1), weekNumber, context);
 
-  // Count working days elapsed in the current month to apply the 12-day threshold
-  const _todayDate = new Date(GetMondayOfISOWeek(weekNumber, year));
-  _todayDate.setDate(_todayDate.getDate() + dayOfWeek);
-  let _workingDaysInMonth = 0;
-  for (let d = new Date(year, monthIdx, 1); d <= _todayDate; d.setDate(d.getDate() + 1)) {
-    const dow = d.getDay();
-    if (dow !== 0 && dow !== 6) _workingDaysInMonth++;
-  }
-
   // Exclude current month from best/worst unless ≥ 12 working days have elapsed
+  const currentTooShort = _isCurrentMonthTooShort(year, monthIdx, weekNumber, dayOfWeek);
   const bestWorst = _bestWorstReduce(yearMonths, (m, i) => {
-    if (m.yr === year && m.mIdx === monthIdx && _workingDaysInMonth < CHART_LOOKBACK.monthlyThresholdDays) return null;
+    if (m.yr === year && m.mIdx === monthIdx && currentTooShort) return null;
     const row = monthlyRows[i];
     return row ? (row[MONTHLY.officeDays] || 0) : null;
   });

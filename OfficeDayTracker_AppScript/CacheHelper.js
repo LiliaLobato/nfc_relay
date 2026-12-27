@@ -72,6 +72,15 @@ function writeCache(entry) {
 
 
 /**
+ * Drops the cached page data, so the next page load reads the sheet. Used after a
+ * write that does not rebuild the cache itself (the Pi bridge's doPost).
+ */
+function ClearPageCache() {
+  PropertiesService.getScriptProperties().deleteProperty(CACHE_PROPERTY_KEY);
+}
+
+
+/**
  * Returns true if the cached entry is valid and safe to serve for the given key.
  *
  * Rules:
@@ -126,7 +135,7 @@ function buildPageDataFromCache(cached, key) {
   return {
     date:                 Utilities.formatDate(rawDate, Session.getScriptTimeZone(), "EEEE, dd/MMM/yyyy"),
     time:                 Utilities.formatDate(rawDate, Session.getScriptTimeZone(), "h:mm a"),
-    weekNumber:           GetCurrentISOWeek(),
+    weekNumber:           WorkWeekForDate(rawDate).week,
     alreadyLogged:        isOffice ? cached.alreadyLogged : false,
     status:               cached.status,
     statusLabel:          cached.statusLabel,

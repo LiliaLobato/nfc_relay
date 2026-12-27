@@ -5,11 +5,11 @@
 
 
 /**
- * Calculates the sheet cell address for a given day and ISO week.
+ * Calculates the sheet cell address for a given day and week slot.
  * Column D = Monday (WEEK.Mon=0), column H = Friday (WEEK.Fri=4).
  *
  * @param {number} dayOfWeek ISO day index (WEEK.Mon=0 .. WEEK.Fri=4)
- * @param {number} workWeek ISO week number
+ * @param {number} workWeek week slot (1 = sheet row 13, see DateHelper.js)
  * @returns {string} cell address e.g. "D16"
  */
 function CalculateCurrentDayCell(dayOfWeek, workWeek) {
@@ -24,7 +24,7 @@ function CalculateCurrentDayCell(dayOfWeek, workWeek) {
  *
  * @param {SheetBundle} bundle
  * @param {number} dayOfWeek ISO day index (WEEK.Mon=0 .. WEEK.Fri=4)
- * @param {number} weekNumber ISO week number
+ * @param {number} weekNumber week slot
  * @returns {*}
  */
 function GetDayCellValue(bundle, dayOfWeek, weekNumber) {
@@ -33,13 +33,25 @@ function GetDayCellValue(bundle, dayOfWeek, weekNumber) {
 
 
 /**
- * Writes a value into a day cell. Only API write call in the read path.
+ * Writes a weekday's cell in every year tab that holds it: its own year's tab, plus the
+ * neighbour tab when the date sits in an overlapping New Year row (see DateHelper.js).
+ * A missing neighbour tab is skipped; a missing own-year tab is an error.
  *
- * @param {string} cellAddress cell address e.g. "D16"
- * @param {*} value value to write
+ * @param {Date} date a weekday
+ * @param {*} value value to write ('' clears)
+ * @throws {Error} if the date's own year tab does not exist
  */
-function SetCurrentDayCellValue(cellAddress, value) {
-  sheet.getRange(cellAddress).setValue(value);
+function WriteDayCell(date, value) {
+  const book = ss || SpreadsheetApp.getActiveSpreadsheet();
+  const dow  = (date.getDay() + 6) % 7;
+  WeekSlotsForDate(date).forEach(({ year, slot }) => {
+    const tab = book.getSheetByName(String(year));
+    if (!tab) {
+      if (year === date.getFullYear()) throw new Error(`Sheet ${year} not found`);
+      return;
+    }
+    tab.getRange(CalculateCurrentDayCell(dow, slot)).setValue(value);
+  });
 }
 
 

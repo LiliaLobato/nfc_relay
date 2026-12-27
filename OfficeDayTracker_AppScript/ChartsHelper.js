@@ -19,17 +19,16 @@ function _chartDayLabel(d, year) {
 }
 
 /**
- * Formats an ISO week as a chart axis label.
- * Handles ww <= 0 as prior-year weeks
+ * Formats a week slot as a work week chart axis label (see WorkWeekForDate).
+ * Slots <= 0 are prior-year weeks; a label outside the reference year gets its short year.
  *
- * @param {number} ww ISO week
+ * @param {number} ww week slot; may be <= 0
  * @param {number} year current reference year
- * @returns {string} formatted date label WWn or WWn/yy for prior-year weeks
+ * @returns {string} formatted label WWn, or WWn/yy for a work week of another year
  */
 function _chartWwLabel(ww, year) {
-  return ww < 1
-    ? `WW${ww + GetISOWeeksInYear(year - 1)}/${String(year - 1).slice(2)}`
-    : `WW${ww}`;
+  const label = WorkWeekOfSlot(ww, year);
+  return label.year === year ? `WW${label.week}` : `WW${label.week}/${String(label.year).slice(2)}`;
 }
 
 /**
