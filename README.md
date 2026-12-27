@@ -85,7 +85,10 @@ The dashboard loads in **light mode** by default; the 🌙/☀️ button in the 
 ```
 ?theme=Matcha        force Matcha theme
 ?dark=1              force dark mode
+?whoami=1            show what the browser reports about the device (model included on Chrome)
 ```
+
+**BW (grayscale) theme.** For a phone shown in grayscale, `ThemeBW.html` tells day types apart by shade and pattern instead of hue: Office solid black, OnCall crosshatch, Vacation stripes, Holiday dots, Home white with a rim (inverted in dark mode). It is never picked at random. It is served with `?theme=BW`, or automatically on phones whose model is listed in the `BW_MODELS` script property (comma separated). Chrome only gives the model asynchronously, so the page loads in its random theme and then swaps to BW and recolours the charts in place. An explicit `?theme=` always wins. Use `?whoami=1` on a new phone to read its model name.
 
 ### Calendar Edit Menu
 
