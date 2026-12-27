@@ -15,7 +15,7 @@ TAG RESOLUTION TABLE
   <?=  (+data.X.Y).toFixed(N) ?>               left as-is          formatted float (N decimals)
   <?=  data.X != null ? (...).toFixed(N) : ?>  left as-is          formatted float or fallback
 
-Themes:  Default | SoftPurple | Matcha | Gummy
+Themes:  Default | SoftPurple | Matcha | Gummy | BW
 Views:   Office | Home | Weekend | Logged | Fatal | Unauth
 Output:  HTML_StitchOutput/_preview_{theme}[_{view}].html
 
@@ -40,7 +40,7 @@ OUTPUT_DIR     = HERE.parent / 'HTML_StitchOutput'
 TEST_DATA_DIR  = HERE.parent / 'TestData'
 ENTRY          = COMPONENTS_DIR / 'Index.html'
 
-THEMES = ['Default', 'SoftPurple', 'Matcha', 'Gummy']
+THEMES = ['Default', 'SoftPurple', 'Matcha', 'Gummy', 'BW']
 VIEWS  = ['Office', 'Home', 'Weekend', 'Logged', 'Fatal', 'Unauth']
 
 # office/home/weekend/logged all render into view-main (one shared component set)
@@ -51,6 +51,7 @@ THEME_STEMS = {
     'SoftPurple': '_preview_soft_purple',
     'Matcha':     '_preview_matcha',
     'Gummy':      '_preview_gummy',
+    'BW':         '_preview_bw',
 }
 
 _DATA_TAG         = re.compile(r'<\?!=\s*JSON\.stringify\(data\)\s*\?>')

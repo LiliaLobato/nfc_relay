@@ -69,6 +69,7 @@ function _renderPage(template) {
  * @param {string} e.parameter.token auth token
  * @param {string} [e.parameter.theme] overrides random theme selection
  * @param {string} [e.parameter.dark] '1' for dark; omit (or any other value) for light (the default)
+ * @param {string} [e.parameter.whoami] '1' shows the device details the browser reports
  * @param {string} [e.parameter.mode] 'json' routes to the Pi bridge API (HandleJsonRequest)
  * @returns {GoogleAppsScript.HTML.HtmlOutput|GoogleAppsScript.Content.TextOutput}
  */
@@ -104,6 +105,8 @@ function doGet(e) {
     console.log('Unhandled error:', e.message);
     template.data = { status: 'fatal', errorMessage: e.message };
   }
+  // ?whoami=1: the page shows what the browser reports about the device (for the BW phone rule).
+  if (e.parameter.whoami === '1') template.data = Object.assign({}, template.data, { whoami: true });
   _tplData = template.data;
   console.log('doGet: status =', _tplData.status, JSON.stringify(_tplData));
 

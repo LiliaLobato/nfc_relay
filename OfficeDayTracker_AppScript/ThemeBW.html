@@ -1,0 +1,114 @@
+  <style id="theme">
+    /* BW: for a phone shown in grayscale. Day types differ by brightness and pattern, never by hue:
+       Office solid black, OnCall crosshatch, Vacation stripes, Holiday dots, Home white with a rim. */
+    :root {
+      --bg:          #eeeeee;
+      --card:        #ffffff;
+      --office-bg:   #1f1f1f; --office-text:   #ffffff;
+      --home-bg:     #ffffff; --home-text:     #333333;
+      --vacation-bg: #c4c4c4; --vacation-text: #111111;
+      --holiday-bg:  #dcdcdc; --holiday-text:  #111111;
+      --oncall-bg:   #a8a8a8; --oncall-text:   #111111;
+      --weekend-bg:  #e4e4e4; --weekend-text:  #333333;
+      --warn-bg:     #f2f2f2; --warn-text:     #111111;
+      --muted:       #767676;
+      --separator:   #e6e6e6;
+      --text:        #111111;
+      --accent:      #111111;
+      --shadow:      0 2px 14px rgba(0,0,0,0.10);
+      --ring1: #111111; --ring1-bg: rgba(0,0,0,0.09);
+      --ring2: #5c5c5c; --ring2-bg: rgba(0,0,0,0.09);
+      --ring3: #a3a3a3; --ring3-bg: rgba(0,0,0,0.09);
+      --ring4: #333333; --ring4-bg: rgba(0,0,0,0.09);
+      --chart-bar-fill:    rgba(128,128,128,0.35);
+      --chart-bar-stroke:  rgba(128,128,128,0.95);
+      --chart-dim-fill:    rgba(128,128,128,0.12);
+      --chart-dim-stroke:  rgba(128,128,128,0.40);
+      --chart-dim-point:   rgba(128,128,128,0.50);
+      --chart-ring1-dim:   rgba(17,17,17,0.45);
+      --chart-ring2-dim:   rgba(92,92,92,0.45);
+      --chart-ring3-dim:   rgba(163,163,163,0.55);
+      --chart-line-fill-1: rgba(128,128,128,0.12);
+      --chart-line-fill-2: rgba(128,128,128,0.12);
+      --chart-line-fill-3: rgba(128,128,128,0.12);
+      /* Split donut: a brightness ladder, dark to light, same order as the calendar */
+      --ytd-office:   #1f1f1f;
+      --ytd-oncall:   #5c5c5c;
+      --ytd-vacation: #8c8c8c;
+      --ytd-holiday:  #bababa;
+      --ytd-home:     #e3e3e3;
+      --ytd-dark-office:      #f0f0f0;
+      --ytd-dark-home:        #2a2a2a;
+      --ytd-dark-vacation-1:  #3a3a3a; --ytd-dark-vacation-2: #8a8a8a;
+      --ytd-dark-holiday-1:   #5e5e5e; --ytd-dark-holiday-2:  #5e5e5e;
+      --ytd-dark-oncall-1:    #b0b0b0; --ytd-dark-oncall-2:   #b0b0b0;
+
+      /* patterns */
+      --bw-stripes:  repeating-linear-gradient(45deg, #ffffff 0 3px, #8c8c8c 3px 6px);
+      --bw-stripes-soft: repeating-linear-gradient(45deg, #ffffff 0 4px, #cfcfcf 4px 8px);
+      --bw-dots:     radial-gradient(circle, #444444 1.3px, transparent 1.6px) 0 0 / 6px 6px, #ffffff;
+      --bw-dots-soft: radial-gradient(circle, #9a9a9a 1.2px, transparent 1.5px) 0 0 / 6px 6px, #ffffff;
+      --bw-grid:     repeating-linear-gradient(0deg, #444444 0 1.5px, transparent 1.5px 6px), repeating-linear-gradient(90deg, #444444 0 1.5px, transparent 1.5px 6px), #ffffff;
+      --bw-grid-soft: repeating-linear-gradient(0deg, #b0b0b0 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, #b0b0b0 0 1px, transparent 1px 6px), #ffffff;
+      --bw-rim:      inset 0 0 0 1px #9a9a9a;
+    }
+    body.dark {
+      --bg:          #0d0d0d;
+      --card:        #1a1a1a;
+      --office-bg:   #f0f0f0; --office-text:   #000000;
+      --home-bg:     #1a1a1a; --home-text:     #d0d0d0;
+      --vacation-bg: #4a4a4a; --vacation-text: #ffffff;
+      --holiday-bg:  #333333; --holiday-text:  #ffffff;
+      --oncall-bg:   #5a5a5a; --oncall-text:   #ffffff;
+      --weekend-bg:  #2a2a2a; --weekend-text:  #e0e0e0;
+      --warn-bg:     #262626; --warn-text:     #ffffff;
+      --muted:       #8a8a8a;
+      --separator:   #2e2e2e;
+      --text:        #f2f2f2;
+      --accent:      #f2f2f2;
+      --shadow:      0 2px 14px rgba(0,0,0,0.5);
+      --ring1: #f2f2f2; --ring1-bg: rgba(255,255,255,0.12);
+      --ring2: #a8a8a8; --ring2-bg: rgba(255,255,255,0.12);
+      --ring3: #626262; --ring3-bg: rgba(255,255,255,0.12);
+      --ring4: #d0d0d0; --ring4-bg: rgba(255,255,255,0.12);
+      --bw-stripes:  repeating-linear-gradient(45deg, #1a1a1a 0 3px, #8a8a8a 3px 6px);
+      --bw-stripes-soft: repeating-linear-gradient(45deg, #1a1a1a 0 4px, #4a4a4a 4px 8px);
+      --bw-dots:     radial-gradient(circle, #c8c8c8 1.3px, transparent 1.6px) 0 0 / 6px 6px, #1a1a1a;
+      --bw-dots-soft: radial-gradient(circle, #6a6a6a 1.2px, transparent 1.5px) 0 0 / 6px 6px, #1a1a1a;
+      --bw-grid:     repeating-linear-gradient(0deg, #c8c8c8 0 1.5px, transparent 1.5px 6px), repeating-linear-gradient(90deg, #c8c8c8 0 1.5px, transparent 1.5px 6px), #1a1a1a;
+      --bw-grid-soft: repeating-linear-gradient(0deg, #5a5a5a 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, #5a5a5a 0 1px, transparent 1px 6px), #1a1a1a;
+      --bw-rim:      inset 0 0 0 1px #5a5a5a;
+    }
+
+    /* Vacation = stripes, Holiday = dots, Home = white with a rim, everywhere a day type shows */
+    .cal-day.vacation, .hm-cell.vacation, .legend-dot.d-vacation, .cal-menu-dot.vacation,
+    body.dark .cal-day.vacation, body.dark .hm-cell.vacation, body.dark .legend-dot.d-vacation { background: var(--bw-stripes) !important; color: var(--vacation-text); font-weight: 700; }
+    .cal-day.holiday, .hm-cell.holiday, .legend-dot.d-holiday, .cal-menu-dot.holiday,
+    body.dark .cal-day.holiday, body.dark .hm-cell.holiday, body.dark .legend-dot.d-holiday { background: var(--bw-dots) !important; color: var(--holiday-text); font-weight: 700; }
+    .cal-day.oncalloff, .hm-cell.oncalloff, .legend-dot.d-oncall, .cal-menu-dot.oncalloff,
+    body.dark .cal-day.oncalloff, body.dark .hm-cell.oncalloff, body.dark .legend-dot.d-oncall { background: var(--bw-grid) !important; color: var(--oncall-text); font-weight: 700; }
+    .cal-day.home, .hm-cell.home, .legend-dot.d-home, .cal-menu-dot.home { box-shadow: var(--bw-rim); }
+    .cal-day.vacation, .cal-day.holiday, .cal-day.oncalloff { text-shadow: 0 0 3px var(--card), 0 0 3px var(--card); }
+    /* Chips with text on top get the softer patterns so the number stays readable */
+    .ytd-item.vacation-ytd, body.dark .ytd-item.vacation-ytd,
+    .status-badge.vacation, .already-logged-banner.true.vacation { background: var(--bw-stripes-soft) !important; }
+    .ytd-item.holiday-ytd, body.dark .ytd-item.holiday-ytd,
+    .status-badge.holiday, .already-logged-banner.true.holiday { background: var(--bw-dots-soft) !important; }
+    .ytd-item.oncalloff-ytd, body.dark .ytd-item.oncalloff-ytd,
+    .status-badge.oncalloff, .already-logged-banner.true.oncalloff { background: var(--bw-grid-soft) !important; color: var(--text); }
+    .ytd-item.home-ytd, .status-badge.home, .already-logged-banner.true.home { box-shadow: var(--bw-rim); }
+
+    body.dark .period-btn { background: #333333; color: #bdbdbd; }
+    body.dark .period-btn.active, body.dark .tab-btn.active { color: #000000 !important; opacity: 1 !important; }
+    body.dark .card { border: 1px solid #2e2e2e; }
+    body.dark .error-card .error-msg { color: #8a8a8a; }
+    .error-title.danger  { color: #000000; text-decoration: underline; }
+    .error-title.neutral { color: var(--muted); }
+    body.dark .error-title.danger { color: #ffffff; }
+
+    /* Today: a heavy double ring that reads on every fill, black or white */
+    .cal-day.today, .cal-day.today.office, .cal-day.today.home, .cal-day.today.vacation,
+    .cal-day.today.holiday, .cal-day.today.oncalloff, .cal-day.today.future {
+      outline: 2px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 2px var(--card);
+    }
+  </style>

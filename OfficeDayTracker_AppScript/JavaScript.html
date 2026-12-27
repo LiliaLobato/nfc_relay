@@ -10,6 +10,24 @@
   const charts = {};
   let ytdColorsLight = [], ytdColorsDark = [];
 
+  // ---- ?whoami=1: show what the browser reports about the device ----
+  if (DATA.whoami) {
+    const box = document.createElement('pre');
+    box.style.cssText = 'white-space:pre-wrap;word-break:break-all;font-size:12px;margin:16px;padding:12px;background:var(--card);color:var(--text);border:1px solid var(--muted);border-radius:10px;';
+    const lines = ['userAgent: ' + navigator.userAgent];
+    const show = () => { box.textContent = lines.join('\n'); };
+    const uad = navigator.userAgentData;
+    if (!uad) lines.push('userAgentData: not available');
+    else {
+      lines.push('mobile: ' + uad.mobile + ', platform: ' + uad.platform);
+      uad.getHighEntropyValues(['model', 'platformVersion'])
+        .then(v => { lines.push('model: "' + (v.model || '') + '", platformVersion: ' + (v.platformVersion || '')); show(); })
+        .catch(err => { lines.push('model: refused (' + err.name + ': ' + err.message + ')'); show(); });
+    }
+    show();
+    document.body.appendChild(box);
+  }
+
   if (DATA.status !== 'fatal' && DATA.status !== 'unauth') {
 
   // ---- Dark mode toggle ----
