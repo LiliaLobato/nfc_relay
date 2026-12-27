@@ -205,7 +205,46 @@ function SetDayType(dateISO, typeKey, viewYear, viewMonthIdx) {
 }
 
 /**
- * Validates and writes one weekday's type (shared by SetDayType and the Pi bridge's doPost).
+ * Saves one day's type and nothing else: the web calendar calls this once per pick, so a
+ * run of edits never waits for the stats. The page cache is dropped and rebuilt in the
+ * background (ScheduleCacheRebuild), so the edit holds even if the browser closes.
+ *
+ * @param {string} dateISO 'YYYY-MM-DD', a weekday in the current or an adjacent year
+ * @param {string} typeKey 'office'|'home'|'vacation'|'holiday'|'oncalloff'
+ * @returns {{ ok: boolean, error?: string }}
+ */
+function SaveDayType(dateISO, typeKey) {
+  try {
+    ApplyDayType(dateISO, typeKey);
+    ClearPageCache();
+    ScheduleCacheRebuild();
+    return { ok: true };
+  } catch (e) {
+    console.log('SaveDayType error:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+/**
+ * Fresh stats after a run of calendar edits (one call, after the last SaveDayType).
+ *
+ * @param {number=} viewYear optional month the calendar is showing; when given, the
+ * @param {number=} viewMonthIdx  response also carries its rebuilt data as viewCalendar
+ * @returns {Object} { ok: true, ...freshStats, viewCalendar? } or { ok: false, error }
+ */
+function GetFreshDataForView(viewYear, viewMonthIdx) {
+  try {
+    const result = { ok: true, ...GetFreshData() };
+    if (viewYear != null && viewMonthIdx != null) result.viewCalendar = _buildNavCalendar(viewYear, viewMonthIdx);
+    return result;
+  } catch (e) {
+    console.log('GetFreshDataForView error:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+/**
+ * Validates and writes one weekday's type (shared by SetDayType, SaveDayType and the Pi bridge's doPost).
  * Sets the globals sheet and cheatSheet as a side effect.
  *
  * @param {string} dateISO 'YYYY-MM-DD', a weekday in the current or an adjacent year

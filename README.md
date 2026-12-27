@@ -68,7 +68,7 @@ A [PropertiesService](https://developers.google.com/apps-script/reference/proper
 | Office, already logged today | Cache hit | 0 sheet reads |
 | Home / Weekend, same day | Cache hit | 0 sheet reads |
 | Refresh button | Cache ignored | Always bypasses the cache (`GetFreshData`) and overwrites it with live data |
-| Calendar edit menu | Cache ignored | Writes/clears one cell (`SetDayType`), then refreshes via `GetFreshData` |
+| Calendar edit menu | Cache dropped | Each pick writes/clears one cell at once (`SaveDayType`), drops the cache and asks for a background rebuild (`RebuildPageCache`, a one time trigger about a minute later). With the page open, one `GetFreshDataForView` runs 1.5 s after the last edit and updates the charts in place |
 | Calendar `<` `>` month navigation | Cache ignored | `GetCalendarMonth` reads only the year tab(s) that month touches, on first visit; the page keeps visited months in memory |
 
 ### Theme System
@@ -89,7 +89,7 @@ The dashboard loads in **light mode** by default; the 🌙/☀️ button in the 
 
 ### Calendar Edit Menu
 
-When a phone tap gets missed, the day can be backfilled by hand. Hovering (or tapping, on mobile) a past or current weekday in the right-hand calendar pops a small menu with the cheat-sheet day types (Office · Home · Vacation · Holiday · OnCallOff). Picking one calls `SetDayType(dateISO, typeKey)` via `google.script.run`, which writes (or clears, for Home) that day's cell and returns fresh stats so the whole dashboard updates in place. Scope: weekdays of whichever month the calendar is showing (including last year's tab). Future days can be set to Vacation · Holiday · OnCallOff or back to Home (cleared) to plan ahead, but not to Office. The greyed days of adjacent months are not editable.
+When a phone tap gets missed, the day can be backfilled by hand. Hovering (or tapping, on mobile) a past or current weekday in the right-hand calendar pops a small menu with the cheat-sheet day types (Office · Home · Vacation · Holiday · OnCallOff). Picking one recolours the day at once and calls `SaveDayType(dateISO, typeKey)` via `google.script.run`, which writes (or clears, for Home) that day's cell and nothing else, so several picks in a row never wait on each other. A background trigger rebuilds the page cache, so closing the browser right after an edit loses nothing. With the page open, one stats refresh runs 1.5 s after the last edit and updates rings and charts in place without replaying their animation; a cell whose save failed keeps a red mark. In the averages chart, clicking a legend label shows that line alone, and clicking it again shows all three. Scope: weekdays of whichever month the calendar is showing (including last year's tab). Future days can be set to Vacation · Holiday · OnCallOff or back to Home (cleared) to plan ahead, but not to Office. The greyed days of adjacent months are not editable.
 
 ### Calendar Month Navigation
 

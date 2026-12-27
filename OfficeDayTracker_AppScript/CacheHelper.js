@@ -80,6 +80,39 @@ function ClearPageCache() {
 }
 
 
+const CACHE_REBUILD_HANDLER = 'RebuildPageCache';
+
+/**
+ * Asks for a background rebuild of the page cache (a one time trigger, about a minute
+ * later). At most one is pending: later edits ride on it, and it reads the sheet when it
+ * runs. Never throws: a failed request only means the next page load rebuilds the cache.
+ */
+function ScheduleCacheRebuild() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === CACHE_REBUILD_HANDLER)) return;
+    ScriptApp.newTrigger(CACHE_REBUILD_HANDLER).timeBased().after(1000).create();
+  } catch (e) {
+    console.warn('ScheduleCacheRebuild failed:', e.message);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Trigger handler: deletes its own trigger first (so an edit during the rebuild schedules
+ * a new one), then reads the sheet and writes the page cache (GetFreshData does both).
+ */
+function RebuildPageCache() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === CACHE_REBUILD_HANDLER)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  GetFreshData();
+  console.log('RebuildPageCache done');
+}
+
+
 /**
  * Returns true if the cached entry is valid and safe to serve for the given key.
  *

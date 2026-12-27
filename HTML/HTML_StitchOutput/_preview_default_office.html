@@ -1645,6 +1645,7 @@
       // future to plan absences (no Office — see showCalMenu).
       if (type !== 'weekend-day') {
         cell.classList.add('editable');
+        cell.dataset.date = calDateISO(cal, d);
         attachCalEdit(cell, calDateISO(cal, d), isFutureDay(d, type));
       }
       el.appendChild(cell);
@@ -1737,6 +1738,20 @@
     cell.classList.add(type);
   }
 
+  // Day edits. Every pick is saved right away with SaveDayType (writes the cell only, no
+  // stats), so nothing waits in the browser. Calls for different days run side by side;
+  // a newer pick for a day whose save is still running waits and replaces any older one.
+  // When nothing is saving, one stats refresh runs 1.5 s after the last edit.
+  const EDIT_REFRESH_MS = 1500;
+  let editInflight  = 0;     // saves still running
+  let editGen       = 0;     // bumps on every pick; a refresh started before a pick is dropped
+  let editRefreshTimer = null;
+  const editBusy    = {};    // dateISO -> true while its save runs
+  const editWaiting = {};    // dateISO -> type picked while its save was running
+  const editFailed  = {};    // dateISO -> true when its last save failed (keeps the red mark)
+
+  const calCellFor = dateISO => document.querySelector(`#cal-o .cal-day[data-date="${dateISO}"]`);
+
   function chooseCalType(type) {
     if (!calMenuTarget) return;
     const { cell, dateISO, isFuture } = calMenuTarget;
@@ -1744,15 +1759,55 @@
     hideCalMenu();
     applyCellType(cell, isFuture && type === 'home' ? 'future' : type);  // optimistic
     if (typeof google === 'undefined' || !google.script) return;  // stitch preview: visual only
-    cell.classList.add('saving');
+    editGen++;
+    clearTimeout(editRefreshTimer);
+    sendDayEdit(dateISO, type);
+  }
+
+  function sendDayEdit(dateISO, type) {
+    if (editBusy[dateISO]) { editWaiting[dateISO] = type; return; }
+    editBusy[dateISO] = true;
+    editInflight++;
+    const cell = calCellFor(dateISO);
+    if (cell) { cell.classList.add('saving'); cell.classList.remove('save-error'); }
+    const done = ok => {
+      editBusy[dateISO] = false;
+      editInflight--;
+      if (ok) delete editFailed[dateISO]; else editFailed[dateISO] = true;
+      const c = calCellFor(dateISO);
+      if (c) { c.classList.remove('saving'); c.classList.toggle('save-error', !ok); }
+      if (dateISO in editWaiting) {
+        const next = editWaiting[dateISO];
+        delete editWaiting[dateISO];
+        sendDayEdit(dateISO, next);
+      }
+      scheduleEditRefresh();
+    };
+    google.script.run
+      .withSuccessHandler(res => done(!!(res && res.ok)))
+      .withFailureHandler(() => done(false))
+      .SaveDayType(dateISO, type);
+  }
+
+  function scheduleEditRefresh() {
+    clearTimeout(editRefreshTimer);
+    editRefreshTimer = setTimeout(runEditRefresh, EDIT_REFRESH_MS);
+  }
+
+  function runEditRefresh() {
+    if (editInflight > 0) return;              // the last save to finish schedules it again
+    const gen = editGen;
     google.script.run
       .withSuccessHandler(res => {
-        cell.classList.remove('saving');
-        if (res && res.ok) applyRefresh(res); // full refresh rebuilds calendar + charts
-        else cell.classList.add('save-error');
+        if (gen !== editGen || editInflight > 0) return scheduleEditRefresh();
+        if (res && res.ok) applyRefresh(res);
       })
-      .withFailureHandler(() => { cell.classList.remove('saving'); cell.classList.add('save-error'); })
-      .SetDayType(dateISO, type, ...(calIsHome() ? [] : [calView.year, calView.monthIdx]));
+      .GetFreshDataForView(...(calIsHome() ? [] : [calView.year, calView.monthIdx]));
+  }
+
+  // After the calendar is drawn again, failed saves keep their red mark.
+  function markFailedEdits() {
+    Object.keys(editFailed).forEach(d => { const c = calCellFor(d); if (c) c.classList.add('save-error'); });
   }
 
   // Clicking anywhere else dismisses the menu.
@@ -1782,6 +1837,7 @@
     if (titleEl) titleEl.textContent = cal.monthLabel;
     document.querySelector('.calendar-card')?.classList.remove('cal-loading');
     updateCalNav();
+    markFailedEdits();
   }
 
   function updateCalNav() {
@@ -1972,9 +2028,11 @@
           legend:{
             labels:{ font:{size:11}, boxWidth:12 },
             onClick(e, legendItem, legend) {
-              const chart = legend.chart;
-              const meta = chart.getDatasetMeta(legendItem.datasetIndex);
-              meta.hidden = !meta.hidden;
+              // Show only the clicked line; clicking the line already shown alone shows all.
+              const chart = legend.chart, idx = legendItem.datasetIndex;
+              const n = chart.data.datasets.length;
+              const alone = [...Array(n).keys()].every(i => !!chart.getDatasetMeta(i).hidden === (i !== idx));
+              for (let i = 0; i < n; i++) chart.getDatasetMeta(i).hidden = alone ? false : i !== idx;
               updateLineFill(chart);
             }
           }
@@ -2002,6 +2060,24 @@
     btn.closest('.period-tabs').querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
 
+    updatePeriodCharts(view, period);
+    document.getElementById(`bar-title-${view}`).textContent = barTitles[period];
+    document.getElementById(`pace-title-${view}`).textContent = paceTitles[period];
+    document.getElementById(`line-title-${view}`).textContent = lineTitles[period];
+    const ytdTitleEl = document.querySelector(`#cy-${view}`).closest('.chart-item').querySelector('.chart-item-title');
+    ytdTitleEl.textContent = ytdTitles[period];
+
+    const chartsCard = btn.closest('.charts-card');
+    chartsCard.querySelectorAll('.bw-weekday').forEach(el => el.style.display = period === 'week'  ? 'flex' : 'none');
+    chartsCard.querySelectorAll('.bw-weekly') .forEach(el => el.style.display = period === 'month' ? 'flex' : 'none');
+    chartsCard.querySelectorAll('.bw-monthly').forEach(el => el.style.display = period === 'year'  ? 'flex' : 'none');
+
+    const hmTitleEl = document.querySelector(`#heatmap-${view}`).closest('.chart-item').querySelector('.chart-item-title');
+    hmTitleEl.textContent = hmTitles[period];
+  }
+
+  // Puts the period's data into the existing charts. mode 'none' = no animation (refresh).
+  function updatePeriodCharts(view, period, mode) {
     const d = periodData[period];
 
     const bar = charts[`bar-${view}`];
@@ -2015,9 +2091,7 @@
       ? (TODAY_DOW_IDX >= 0 ? DOW_LABELS[TODAY_DOW_IDX] : null)
       : d.barLabels[d.barLabels.length - 1];
     bar.options.scales.y.ticks.display = period !== 'week';
-    bar.update();
-    document.getElementById(`bar-title-${view}`).textContent = barTitles[period];
-    document.getElementById(`pace-title-${view}`).textContent = paceTitles[period];
+    bar.update(mode);
 
     const line = charts[`line-${view}`];
     const radii = linePointRadii(d.lineLabels.length, d.lineLabels);
@@ -2026,8 +2100,7 @@
     line.data.datasets[1].data = d.line2; line.data.datasets[1].pointRadius = radii.s1; line.data.datasets[1].pointBackgroundColor = radii.c1;
     line.data.datasets[2].data = d.line3; line.data.datasets[2].pointRadius = radii.s2; line.data.datasets[2].pointBackgroundColor = radii.c2;
     xHiLabel[`line-${view}`] = d.lineLabels[d.lineLabels.length - 1];
-    line.update();
-    document.getElementById(`line-title-${view}`).textContent = lineTitles[period];
+    line.update(mode);
 
     const pd = paceByPeriod[period];
     const pace = charts[`pace-${view}`];
@@ -2038,25 +2111,16 @@
     pace.data.datasets[0].pointBackgroundColor = ph.colors;
     pace.data.datasets[1].data = pd.goal;
     xHiLabel[`pace-${view}`] = pd.labels[pd.labels.length - 1];
-    pace.update();
+    pace.update(mode);
 
     const ytdData = ytdByPeriod[period];
     const ytdChart = charts[`ytd-${view}`];
     ytdChart.data.datasets[0].data = ytdToArray(ytdData);
-    ytdChart.update();
-    const ytdTitleEl = document.querySelector(`#cy-${view}`).closest('.chart-item').querySelector('.chart-item-title');
-    ytdTitleEl.textContent = ytdTitles[period];
+    ytdChart.update(mode);
     const ytdRow = document.querySelector(`#cy-${view} .ytd-row`);
     ytdRow.innerHTML = ytdRowHtml(ytdData);
 
-    const chartsCard = btn.closest('.charts-card');
-    chartsCard.querySelectorAll('.bw-weekday').forEach(el => el.style.display = period === 'week'  ? 'flex' : 'none');
-    chartsCard.querySelectorAll('.bw-weekly') .forEach(el => el.style.display = period === 'month' ? 'flex' : 'none');
-    chartsCard.querySelectorAll('.bw-monthly').forEach(el => el.style.display = period === 'year'  ? 'flex' : 'none');
-
     buildHeatmap(`heatmap-${view}`, hmDataByPeriod[period]);
-    const hmTitleEl = document.querySelector(`#heatmap-${view}`).closest('.chart-item').querySelector('.chart-item-title');
-    hmTitleEl.textContent = hmTitles[period];
   }
 
   // ---- Pace Tracker ----
@@ -2282,19 +2346,14 @@
     ytdByPeriod   = _buildYtdByPeriod();
     hmDataByPeriod = _buildHmDataByPeriod();
 
-    // Destroy and recreate ring charts
-    ringCharts.forEach(c => c && c.destroy());
-    ringCharts.length = 0;
-    makeRing('r-o-1', DATA.rings.best10of12, 0);
-    makeRing('r-o-2', DATA.rings.best8of12,  1);
-    makeRing('r-o-3', DATA.rings.best8of10,  2);
-    makeRing('r-o-4', DATA.rings.yearToDateAverage, 3);
-    // Restore dark mode ring colors if needed
-    if (document.body.classList.contains('dark')) {
-      const newRingFill = [cv('--ring1'), cv('--ring2'), cv('--ring3'), cv('--ring4')];
-      const newRingBg   = [cv('--ring1-bg'), cv('--ring2-bg'), cv('--ring3-bg'), cv('--ring4-bg')];
-      ringCharts.forEach((c, i) => { if (c) { c.data.datasets[0].backgroundColor = [newRingFill[i], newRingBg[i]]; c.update('none'); } });
-    }
+    // Rings: new values in place, no animation (the entry animation is for the first load only)
+    [DATA.rings.best10of12, DATA.rings.best8of12, DATA.rings.best8of10, DATA.rings.yearToDateAverage].forEach((val, i) => {
+      const c = ringCharts[i];
+      if (!c) return;
+      const pct = Math.min(val / GOAL, 1);
+      c.data.datasets[0].data = [pct, 1 - pct];
+      c.update('none');
+    });
 
     // Update ring center text
     document.getElementById('rc-o-1').textContent = (+DATA.rings.best10of12).toFixed(1);
@@ -2325,25 +2384,15 @@
       daysProjEl.innerHTML = `<span style="font-size:12px;">Absence planned: ${DATA.days.vacationPlanned} vacation · ${DATA.days.oncallPlanned} on call day off · ${DATA.days.holidayPlanned} holiday</span><br>You need <strong>${DATA.days.daysPerWeekNeeded} days/week</strong> for the rest of the year to hit your ${DATA.charts.goal} day/week goal`;
     }
 
-    // Destroy and recreate period charts
-    ['bar-o', 'line-o', 'pace-o', 'ytd-o'].forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } });
-    charts['bar-o']  = makeBarChart('bar-o',  currentPeriod);
-    charts['line-o'] = makeLineChart('line-o', currentPeriod);
-    charts['pace-o'] = makePaceChart('pace-o', currentPeriod);
-    charts['ytd-o']  = makeYtdChart('ytd-o');
+    // Period charts (bar, line, pace, split) and the heatmap: new data in place, no animation.
+    // The line chart keeps the line chosen in its legend.
+    updatePeriodCharts('o', currentPeriod, 'none');
 
-    // Refresh YTD row and title
-    const ytdRow = document.querySelector('#cy-o .ytd-row');
-    if (ytdRow) ytdRow.innerHTML = ytdRowHtml(ytdByPeriod[currentPeriod]);
-    const ytdTitleEl = document.querySelector('#cy-o').closest('.chart-item').querySelector('.chart-item-title');
-    if (ytdTitleEl) ytdTitleEl.textContent = ytdTitles[currentPeriod];
-
-    // Rebuild calendar (staying on the month being viewed) and heatmap
+    // Rebuild the calendar, staying on the month being viewed
     calHome = calOf(DATA.calendar);
     calMonthCache = {};
     if (newStats.viewCalendar) calMonthCache[calKey(calOf(newStats.viewCalendar))] = newStats.viewCalendar;
     showCalMonth(calView);
-    buildHeatmap('heatmap-o', hmDataByPeriod[currentPeriod]);
 
     // Update title card status badge and already-logged banner
     if (newStats.status) {

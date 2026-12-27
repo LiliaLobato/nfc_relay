@@ -59,8 +59,9 @@ function doPost(e) {
   try {
     if (body.action !== 'set_day') throw new Error('Unknown action');
     ApplyDayType(String(body.date), String(body.type));
-    // The web page serves a daily cache; drop it so its next load reads the sheet again.
+    // The web page serves a daily cache: drop it now and rebuild it in the background.
     ClearPageCache();
+    ScheduleCacheRebuild();
     return _jsonOutput(BuildOfficeJson());
   } catch (err) {
     console.log('PiApi doPost error:', err.message);
