@@ -5,7 +5,8 @@
  *
  * Raw data out: numbers, ISO dates, type keys and 1-based months. The bridge and the CYD
  * do every label and format. Type keys are the tracker's own (CellTypeFromValue):
- * 'office' | 'home' | 'vacation' | 'holiday' | 'oncalloff'; '' marks a day still to come.
+ * 'office' | 'home' | 'vacation' | 'holiday' | 'oncalloff'. In the calendars and the heatmap,
+ * 'future' is a day after today with nothing planned; in the heatmap '' is a day outside the year.
  */
 
 
@@ -91,8 +92,10 @@ function _cydBelt(ctx) {
  * The current month only ranks once it has CHART_LOOKBACK.monthlyThresholdDays working days.
  *
  * @param {Object} ctx see AssembleOfficeJson
- * @returns {{ months: Object[], bestMonth: Object|null, worstMonth: Object|null }}
- *   months are { year, month (1-12), officeTotal, goalTotal }, both running totals
+ * @returns {{ months: Object[], bestMonth: Object|null, worstMonth: Object|null, average: number|null }}
+ *   months are { year, month (1-12), officeTotal, goalTotal }, both running totals;
+ *   average is the 12 month average: the mean of those months' weekly averages (sheet avg
+ *   column), the same method as the YTD average
  */
 function _cydPace(ctx) {
   const { year, monthIdx, weekNumber, dayOfWeek, monthly, priorYearData } = ctx;
@@ -114,17 +117,20 @@ function _cydPace(ctx) {
   });
   const pick = r => r ? { year: r.item.yr, month: r.item.mIdx + 1, average: round1dp(r.value) } : null;
 
-  return { months, bestMonth: pick(ranked && ranked.best), worstMonth: pick(ranked && ranked.worst) };
+  const avgs    = rows.map(r => r ? r[MONTHLY.avg] : null).filter(v => typeof v === 'number' && v);
+  const average = avgs.length ? round1dp(avgs.reduce((a, b) => a + b, 0) / avgs.length) : null;
+
+  return { months, bestMonth: pick(ranked && ranked.best), worstMonth: pick(ranked && ranked.worst), average };
 }
 
 /**
- * Day type of every weekday in the last CHART_LOOKBACK.yearWeeks weeks, oldest first.
- * Days after today in the current week are ''.
+ * Day type of every weekday in the last CHART_LOOKBACK.yearWeeks weeks, oldest first: the
+ * window the 12 month split counts. Days after today in the current week are ''.
  *
  * @param {Object} ctx see AssembleOfficeJson
  * @returns {{ year: number, week: number, monday: string, days: string[] }[]}
  */
-function _cydHeatmap(ctx) {
+function _cydLastWeeks(ctx) {
   const { weekNumber, dayOfWeek, year, allWeekData, priorYearData } = ctx;
   const out = [];
   for (let ww = weekNumber - (CHART_LOOKBACK.yearWeeks - 1); ww <= weekNumber; ww++) {
@@ -138,9 +144,36 @@ function _cydHeatmap(ctx) {
 }
 
 /**
- * Counts each day type over the heatmap window, so the split and the heatmap always agree.
+ * The heatmap: every week of the current calendar year, slot 1 (the week holding Jan 1) to the
+ * shared New Year week. Days after today show their planned type, or 'future' when nothing is
+ * planned; days outside the year are ''.
  *
- * @param {{ days: string[] }[]} heatmap from _cydHeatmap
+ * @param {Object} ctx see AssembleOfficeJson
+ * @returns {{ year: number, week: number, monday: string, days: string[] }[]}
+ */
+function _cydHeatmap(ctx) {
+  const { year, allWeekData } = ctx;
+  const today = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate());
+  const out = [];
+  for (let ww = 1; ww <= GetWeeksInYear(year) + 1; ww++) {
+    const monday = WeekSlotMonday(ww, year);
+    const row    = allWeekData[ww - 1] || [];
+    const days = [WEEK.Mon, WEEK.Tue, WEEK.Wed, WEEK.Thu, WEEK.Fri].map(col => {
+      const date = _addDays(monday, col);
+      if (date.getFullYear() !== year) return '';
+      const value = row[col];
+      if (date > today && (!value && value !== 0)) return 'future';
+      return CellTypeFromValue(value);
+    });
+    out.push({ ...WorkWeekOfSlot(ww, year), monday: _cydIsoDate(monday), days });
+  }
+  return out;
+}
+
+/**
+ * Counts each day type over the last 52 weeks (the 12 month split).
+ *
+ * @param {{ days: string[] }[]} heatmap from _cydLastWeeks
  * @returns {{ counts: Object.<string, number>, workDays: number }}
  */
 function _cydSplit(heatmap) {
@@ -227,7 +260,7 @@ function CydCalendarYears(year, monthIdx) {
  */
 function AssembleOfficeJson(ctx) {
   const { rings, days } = ctx.stats;
-  const heatmap = _cydHeatmap(ctx);
+  const pace    = _cydPace(ctx);
   const today   = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate());
 
   return {
@@ -250,12 +283,13 @@ function AssembleOfficeJson(ctx) {
       best10of12: rings.best10of12, best8of12: rings.best8of12, best8of10: rings.best8of10,
     },
     ytdAverage:       rings.yearToDateAverage,
+    twelveMonthAverage: pace.average,
     rawWeeklyAverage: _cydRawWeeklyAverage(ctx),
     recentWeeks:      _cydRecentWeeks(ctx),
     beltHistory:      _cydBelt(ctx),
-    pace:             _cydPace(ctx),
-    heatmap,
-    split:            _cydSplit(heatmap),
+    pace,
+    heatmap:          _cydHeatmap(ctx),
+    split:            _cydSplit(_cydLastWeeks(ctx)),
     calendars:        _cydCalendars(ctx),
   };
 }
