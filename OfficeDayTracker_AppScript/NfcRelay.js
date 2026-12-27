@@ -60,6 +60,16 @@ function _renderPage(template) {
 }
 
 /**
+ * Phone models that get the BW (grayscale) theme, from the BW_MODELS script property.
+ * Kept out of the code because the repo is public.
+ * @returns {string[]}
+ */
+function _bwModels() {
+  return (PropertiesService.getScriptProperties().getProperty('BW_MODELS') || '')
+    .split(',').map(s => s.trim()).filter(Boolean);
+}
+
+/**
  * Apps Script HTTP GET handler.
  * Validates the token, picks theme and dark mode, and returns the rendered page.
  * Renders the unauth card on token mismatch and the fatal card on any uncaught error.
@@ -107,6 +117,10 @@ function doGet(e) {
   }
   // ?whoami=1: the page shows what the browser reports about the device (for the BW phone rule).
   if (e.parameter.whoami === '1') template.data = Object.assign({}, template.data, { whoami: true });
+  // Phones listed in the BW_MODELS script property (comma separated phone model names) switch to the
+  // BW theme in the browser. An explicit ?theme= in the address always wins.
+  const bwModels = e.parameter.theme ? [] : _bwModels();
+  if (bwModels.length && theme !== 'BW') template.data = Object.assign({}, template.data, { bwModels });
   _tplData = template.data;
   console.log('doGet: status =', _tplData.status, JSON.stringify(_tplData));
 

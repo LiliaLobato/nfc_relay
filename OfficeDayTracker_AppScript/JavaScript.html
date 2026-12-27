@@ -336,18 +336,24 @@
 
   // ---- Rings ----
   const GOAL = DATA.charts.goal;
-  const ringFill = [cv('--ring1'), cv('--ring2'), cv('--ring3'), cv('--ring4')];
-  const ringBg   = [cv('--ring1-bg'), cv('--ring2-bg'), cv('--ring3-bg'), cv('--ring4-bg')];
   const ringCharts = [];
-  const chartBarFill    = cv('--chart-bar-fill');
-  const chartBarStroke  = cv('--chart-bar-stroke');
-  const chartDimFill    = cv('--chart-dim-fill');
-  const chartDimStroke  = cv('--chart-dim-stroke');
-  const chartDimPoint   = cv('--chart-dim-point');
-  const chartRing1Dim   = cv('--chart-ring1-dim');
-  const chartRing2Dim   = cv('--chart-ring2-dim');
-  const chartRing3Dim   = cv('--chart-ring3-dim');
-  const lineFillColors  = [cv('--chart-line-fill-1'), cv('--chart-line-fill-2'), cv('--chart-line-fill-3')];
+  // Palette read from the theme's CSS variables; readPalette runs again if the theme is switched
+  let ringFill, ringBg, chartBarFill, chartBarStroke, chartDimFill, chartDimStroke, chartDimPoint,
+      chartRing1Dim, chartRing2Dim, chartRing3Dim, lineFillColors;
+  function readPalette() {
+    ringFill       = [cv('--ring1'), cv('--ring2'), cv('--ring3'), cv('--ring4')];
+    ringBg         = [cv('--ring1-bg'), cv('--ring2-bg'), cv('--ring3-bg'), cv('--ring4-bg')];
+    chartBarFill   = cv('--chart-bar-fill');
+    chartBarStroke = cv('--chart-bar-stroke');
+    chartDimFill   = cv('--chart-dim-fill');
+    chartDimStroke = cv('--chart-dim-stroke');
+    chartDimPoint  = cv('--chart-dim-point');
+    chartRing1Dim  = cv('--chart-ring1-dim');
+    chartRing2Dim  = cv('--chart-ring2-dim');
+    chartRing3Dim  = cv('--chart-ring3-dim');
+    lineFillColors = [cv('--chart-line-fill-1'), cv('--chart-line-fill-2'), cv('--chart-line-fill-3')];
+  }
+  readPalette();
 
   function makeRing(id, val, i) {
     const pct = Math.min(val / GOAL, 1);
@@ -658,16 +664,19 @@
   }
 
   // Color definitions keyed by CSS type string — extend here when adding new types
-  const _ytdColorDefs = {
-    office:    { light: cv('--ytd-office'),   dark: cv('--ytd-dark-office') },
-    home:      { light: cv('--ytd-home'),     dark: cv('--ytd-dark-home')   },
-    vacation:  { light: cv('--ytd-vacation'), dark: makeStripePattern(cv('--ytd-dark-vacation-1'), cv('--ytd-dark-vacation-2')) },
-    holiday:   { light: cv('--ytd-holiday'),  dark: makeStripePattern(cv('--ytd-dark-holiday-1'),  cv('--ytd-dark-holiday-2')) },
-    oncalloff: { light: cv('--ytd-oncall'),   dark: makeStripePattern(cv('--ytd-dark-oncall-1'),   cv('--ytd-dark-oncall-2')) },
-  };
   const _ytdFallback = 'rgba(180,180,180,0.7)';
-  ytdColorsLight = ytdTypes.map(t => (_ytdColorDefs[t.type] || {}).light || _ytdFallback);
-  ytdColorsDark  = ytdTypes.map(t => (_ytdColorDefs[t.type] || {}).dark  || _ytdFallback);
+  function readYtdColors() {
+    const defs = {
+      office:    { light: cv('--ytd-office'),   dark: cv('--ytd-dark-office') },
+      home:      { light: cv('--ytd-home'),     dark: cv('--ytd-dark-home')   },
+      vacation:  { light: cv('--ytd-vacation'), dark: makeStripePattern(cv('--ytd-dark-vacation-1'), cv('--ytd-dark-vacation-2')) },
+      holiday:   { light: cv('--ytd-holiday'),  dark: makeStripePattern(cv('--ytd-dark-holiday-1'),  cv('--ytd-dark-holiday-2')) },
+      oncalloff: { light: cv('--ytd-oncall'),   dark: makeStripePattern(cv('--ytd-dark-oncall-1'),   cv('--ytd-dark-oncall-2')) },
+    };
+    ytdColorsLight = ytdTypes.map(t => (defs[t.type] || {}).light || _ytdFallback);
+    ytdColorsDark  = ytdTypes.map(t => (defs[t.type] || {}).dark  || _ytdFallback);
+  }
+  readYtdColors();
 
   function ytdToArray(ytd) {
     return ytdTypes.map(t => ytd[t.type] || 0);
@@ -856,6 +865,41 @@
     }
 
     if (btn) btn.classList.remove('loading');
+  }
+
+  // ---- BW phone: listed models (BW_MODELS on the server) switch to the grayscale theme ----
+  // The model is only available asynchronously, so the theme is swapped after the first paint
+  // and the charts are recoloured in place.
+  if (DATA.bwModels && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    const wanted = DATA.bwModels.map(m => m.toLowerCase());
+    navigator.userAgentData.getHighEntropyValues(['model'])
+      .then(v => { if (v.model && wanted.includes(v.model.trim().toLowerCase())) applyBwTheme(); })
+      .catch(() => {});
+  }
+
+  function applyBwTheme() {
+    const src = document.getElementById('theme-bw-css');
+    const cur = document.getElementById('theme');
+    if (!src || !cur) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = src.textContent;
+    const bw = tmp.querySelector('style');
+    if (!bw) return;
+    cur.textContent = bw.textContent;
+    const label = document.querySelector('.theme-name');
+    if (label) label.textContent = 'BW';
+    readPalette();
+    readYtdColors();
+    const dark = document.body.classList.contains('dark');
+    ringCharts.forEach((c, i) => { if (c) { c.data.datasets[0].backgroundColor = [ringFill[i], ringBg[i]]; c.update('none'); } });
+    const line = charts['line-o'];
+    if (line) line.data.datasets.forEach((ds, i) => { ds.borderColor = ringFill[i]; });
+    const pace = charts['pace-o'];
+    if (pace) { pace.data.datasets[0].borderColor = ringFill[0]; pace.data.datasets[0].backgroundColor = lineFillColors[0]; }
+    const ytd = charts['ytd-o'];
+    if (ytd) ytd.data.datasets[0].backgroundColor = dark ? ytdColorsDark : ytdColorsLight;
+    updatePeriodCharts('o', currentPeriod, 'none');   // bars, points, split, heatmap
+    if (line) updateLineFill(line);                   // line fill keeps the legend choice
   }
 
   } // end main-view init guard
